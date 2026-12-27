@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GridCarbon — Open Grid Carbon Intensity & Live Renewable Explorer</title>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --green:#10b981; --amber:#f59e0b; --red:#ef4444; --blue:#38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.9rem; }
+    .sub { color: var(--muted); margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    select, input, button { background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
+    button { background: var(--green); color: #052e16; font-weight: 700; cursor: pointer; border: none; }
+    button:hover { opacity: 0.9; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+    .metric { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .metric .val { font-size: 1.5rem; font-weight: 800; color: var(--blue); }
+    .bar-row { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; font-size: 0.9rem; }
+    .bar-bg { background: #1e293b; height: 14px; border-radius: 7px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 7px; }
+    footer { color: var(--muted); font-size: 0.82rem; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>GridCarbon — Open Grid Carbon Intensity &amp; Renewable Explorer</h1>
+    <div class="sub">Zero-signup open climate data tool combining OWID/Ember 2024 grid factors (gCO₂/kWh) with live Open-Meteo solar &amp; wind telemetry.</div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="country">Grid / Country</label>
+          <select id="country"></select>
+        </div>
+        <div>
+          <label for="kwh">Energy Usage (kWh)</label>
+          <input id="kwh" type="number" min="0" step="10" value="1000" />
+        </div>
+        <button id="calcBtn">Calculate &amp; Fetch Live Renewables</button>
+      </div>
+      <div class="metrics" id="metrics"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.15rem;">Global Grid Carbon Intensity (gCO₂ / kWh, 2024 Reference)</h2>
+      <div id="bars"></div>
+    </div>
+
+    <footer>Built by <strong>Open Science &amp; Climate Lab (@priya, team-7)</strong> · Data: OWID/Ember 2024 &amp; Live Open-Meteo Forecast API · 100% client-side, zero tracking.</footer>
+  </div>
+
+  <script>
+    const GRIDS = [
+      { code:'NO', name:'Norway', g:29, lat:59.91, lon:10.75 },
+      { code:'SE', name:'Sweden', g:36, lat:59.33, lon:18.07 },
+      { code:'FR', name:'France', g:44, lat:48.86, lon:2.35 },
+      { code:'CH', name:'Switzerland', g:48, lat:46.95, lon:7.45 },
+      { code:'BR', name:'Brazil', g:98, lat:-15.79, lon:-47.88 },
+      { code:'CA', name:'Canada', g:125, lat:45.42, lon:-75.70 },
+      { code:'ES', name:'Spain', g:158, lat:40.42, lon:-3.70 },
+      { code:'GB', name:'United Kingdom', g:182, lat:51.51, lon:-0.13 },
+      { code:'DE', name:'Germany', g:329, lat:52.52, lon:13.40 },
+      { code:'US', name:'United States', g:369, lat:38.90, lon:-77.04 },
+      { code:'JP', name:'Japan', g:457, lat:35.68, lon:139.65 },
+      { code:'WORLD', name:'World Average', g:471, lat:0, lon:0 },
+      { code:'AU', name:'Australia', g:534, lat:-35.28, lon:149.13 },
+      { code:'CN', name:'China', g:560, lat:39.90, lon:116.41 },
+      { code:'IN', name:'India', g:697, lat:28.61, lon:77.21 },
+      { code:'ZA', name:'South Africa', g:709, lat:-25.75, lon:28.23 }
+    ];
+
+    const sel = document.getElementById('country');
+    GRIDS.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.code;
+      opt.textContent = `${item.name} (${item.g} gCO₂/kWh)`;
+      if (item.code === 'US') opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    const barsEl = document.getElementById('bars');
+    GRIDS.forEach(item => {
+      const pct = Math.min(100, Math.round((item.g / 750) * 100));
+      const color = item.g < 150 ? '#10b981' : item.g < 450 ? '#f59e0b' : '#ef4444';
+      barsEl.innerHTML += `<div class="bar-row"><div>${item.name}</div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div>${item.g} g/kWh</div></div>`;
+    });
+
+    async function runCalc() {
+      const item = GRIDS.find(x => x.code === sel.value) || GRIDS[0];
+      const kwh = Math.max(0, Number(document.getElementById('kwh').value) || 0);
+      const kg = ((kwh * item.g) / 1000).toFixed(2);
+      const delta = (((item.g - 471) / 471) * 100).toFixed(1);
+      const metrics = document.getElementById('metrics');
+      metrics.innerHTML = `
+        <div class="metric"><div>Estimated Emissions</div><div class="val">${kg} kg CO₂</div></div>
+        <div class="metric"><div>Grid Carbon Factor</div><div class="val">${item.g} g/kWh</div></div>
+        <div class="metric"><div>vs World Avg (471)</div><div class="val">${delta > 0 ? '+' : ''}${delta}%</div></div>
+        <div class="metric"><div>Live Open-Meteo Solar/Wind</div><div class="val" id="liveRen">Loading...</div></div>
+      `;
+      if (item.code === 'WORLD') {
+        document.getElementById('liveRen').textContent = 'Select a country';
+        return;
+      }
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${item.lat}&longitude=${item.lon}&current=shortwave_radiation,wind_speed_10m&timezone=UTC`);
+        const data = await res.json();
+        const solar = Math.round(data.current?.shortwave_radiation || 0);
+        const wind = (data.current?.wind_speed_10m || 0).toFixed(1);
+        document.getElementById('liveRen').textContent = `${solar} W/m² · ${wind} km/h`;
+      } catch {
+        document.getElementById('liveRen').textContent = 'Unavailable';
+      }
+    }
+
+    document.getElementById('calcBtn').addEventListener('click', runCalc);
+    runCalc();
+  </script>
+</body>
+</html>
