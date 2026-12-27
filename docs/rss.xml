@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>GridCarbon Alerts &amp; Climate Updates</title>
+    <link>https://themoonlightlabs.github.io/gridcarbon/</link>
+    <description>Live alerts on grid carbon intensity fluctuations and high renewable curtailment windows.</description>
+    <language>en</language>
+    <generator>PublisherRails v0.1.0</generator>
+    <atom:link href="https://themoonlightlabs.github.io/gridcarbon/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>GridCarbon v0.1.0 Released: 16 Major Regional Grids &amp; Open-Meteo Solar/Wind</title>
+      <link>https://themoonlightlabs.github.io/gridcarbon/</link>
+      <guid isPermaLink="true">https://themoonlightlabs.github.io/gridcarbon/</guid>
+      <description>Direct emission factor calculation against OWID/Ember 2024 benchmarks with real-time renewable indices.</description>
+      <pubDate>Mon, 30 Mar 2026 12:00:00 GMT</pubDate>
+      <category>Climate</category>
+      <category>Open Science</category>
+      <category>Renewables</category>
+    </item>
+  </channel>
+</rss>
