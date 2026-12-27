@@ -1,0 +1,13 @@
+{
+  "name": "gridcarbon",
+  "version": "0.1.0",
+  "description": "Zero-signup open climate & grid carbon intensity calculator + live Open-Meteo renewable index for scientists & engineers",
+  "type": "module",
+  "bin": {
+    "gridcarbon": "./bin/gridcarbon.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT"
+}
