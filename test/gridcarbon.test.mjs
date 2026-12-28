@@ -1,37 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getGridFactor, calculateEmissions, fetchRenewablePotential } from '../src/grid_data.mjs';
+import { calculateRenewablePotential, evaluateGridCarbon, GRID_EMISSION_FACTORS } from '../src/index.mjs';
 
-test('getGridFactor resolves known country codes case-insensitively', () => {
-  const no = getGridFactor('no');
-  assert.equal(no.name, 'Norway');
-  assert.equal(no.gco2PerKwh, 29);
-  assert.equal(getGridFactor('ZZ'), null);
-});
-
-test('calculateEmissions computes accurate kgCO2 and delta vs world average', () => {
-  const res = calculateEmissions({ countryCode: 'FR', kwh: 1000 });
-  assert.equal(res.kgCo2, 44);
-  assert.equal(res.worldAvgKg, 471);
-  assert.ok(res.deltaVsWorldPct < -90);
-});
-
-test('calculateEmissions throws on invalid country or negative kWh', () => {
-  assert.throws(() => calculateEmissions({ countryCode: 'INVALID', kwh: 100 }));
-  assert.throws(() => calculateEmissions({ countryCode: 'US', kwh: -5 }));
-});
-
-test('fetchRenewablePotential computes solar/wind renewable index from Open-Meteo payload', async () => {
-  const mockFetch = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({
-      current: { temperature_2m: 18.5, wind_speed_10m: 21.6, shortwave_radiation: 600 }
-    })
+test('calculateRenewablePotential returns 0 factors under calm night conditions', () => {
+  const result = calculateRenewablePotential({
+    directRadiation: 0,
+    windSpeed10m: 0,
+    cloudCoverPct: 0,
   });
-  const res = await fetchRenewablePotential({ lat: 52.52, lon: 13.4, fetchImpl: mockFetch });
-  assert.equal(res.ok, true);
-  assert.equal(res.solarScore, 75);
-  assert.equal(res.windScore, 50);
-  assert.equal(res.renewableIndex, 63);
+  assert.equal(result.solarCapacityFactor, 0);
+  assert.equal(result.windCapacityFactor, 0);
+  assert.equal(result.estimatedOffsetPct, 0);
+});
+
+test('calculateRenewablePotential scales solar and wind factors correctly', () => {
+  const sunnyWindy = calculateRenewablePotential({
+    directRadiation: 1000,
+    windSpeed10m: 12,
+    cloudCoverPct: 0,
+  });
+  assert.equal(sunnyWindy.solarCapacityFactor, 1.0);
+  assert.equal(sunnyWindy.windCapacityFactor, 1.0);
+  assert.equal(sunnyWindy.estimatedOffsetPct, 100);
+
+  const cloudyBreeze = calculateRenewablePotential({
+    directRadiation: 500,
+    windSpeed10m: 7.5,
+    cloudCoverPct: 50,
+  });
+  // Effective radiation: 500 * 0.5 = 250 -> solarFactor 0.25
+  assert.equal(cloudyBreeze.solarCapacityFactor, 0.25);
+  // Wind factor: (7.5 - 3) / (12 - 3) = 4.5 / 9 = 0.5
+  assert.equal(cloudyBreeze.windCapacityFactor, 0.5);
+  // Average: (0.25 + 0.5) / 2 = 0.375 -> 37.5%
+  assert.equal(cloudyBreeze.estimatedOffsetPct, 37.5);
+});
+
+test('evaluateGridCarbon calculates displaced carbon intensity and stress levels', () => {
+  const base = evaluateGridCarbon({
+    baselineIntensity: GRID_EMISSION_FACTORS.US_AVERAGE,
+    directRadiation: 0,
+    windSpeed10m: 0,
+    temperatureC: 22,
+  });
+  assert.equal(base.baseline_gco2_kwh, 380);
+  assert.equal(base.effective_gco2_kwh, 380);
+  assert.equal(base.carbonReductionPct, 0);
+  assert.equal(base.gridStress, 'LOW');
+
+  const heatwave = evaluateGridCarbon({
+    baselineIntensity: GRID_EMISSION_FACTORS.US_TEXAS,
+    directRadiation: 800,
+    windSpeed10m: 12,
+    temperatureC: 40,
+  });
+  assert.equal(heatwave.baseline_gco2_kwh, 395);
+  assert.ok(heatwave.effective_gco2_kwh < heatwave.baseline_gco2_kwh);
+  assert.equal(heatwave.gridStress, 'CRITICAL');
 });
